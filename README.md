@@ -1,2 +1,2 @@
-# gambling
-gambling
+# game
+game
