@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎮 미니 게임 센터</title>
+<style>
+:root {
+  --bg: linear-gradient(180deg, #071029, #041021);
+  --accent: #60a5fa;
+  --success: #10b981;
+  --danger: #ef4444;
+  --muted: #9fb3c8;
+  font-family: "Noto Sans KR", sans-serif;
+}
+body { margin:0; background:var(--bg); color:white; font-family:inherit; }
+.wrap { max-width:960px; margin:30px auto; padding:20px; }
+header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.nav {
+  display:flex; gap:10px; margin-bottom:20px;
+}
+.nav button {
+  flex:1; padding:10px; border:none; cursor:pointer;
+  background:rgba(255,255,255,0.1); color:white; font-weight:700;
+  border-radius:8px;
+}
+.nav button.active {
+  background:var(--accent); color:#041021;
+}
+.panel { background:rgba(255,255,255,0.05); border-radius:12px; padding:16px; margin-bottom:20px; }
+.balance { font-weight:800; font-size:20px; transition:transform .2s; }
+.balance.flash { transform:scale(1.2); color:var(--success); }
+.btn { background:var(--accent); color:#042435; padding:10px 14px; border-radius:10px; border:none; font-weight:700; cursor:pointer; }
+.btn.secondary { background:transparent; border:1px solid rgba(255,255,255,0.2); color:var(--muted); }
+.row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.chip { padding:8px 12px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); cursor:pointer; }
+.chip.selected { background:var(--accent); color:#042435; font-weight:700; }
+.history { max-height:300px; overflow:auto; background:rgba(255,255,255,0.05); padding:8px; border-radius:8px; }
+.item { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+.win { color:var(--success); }
+.lose { color:var(--danger); }
+.dice-area { perspective:600px; width:150px; height:150px; margin:auto; }
+.dice { width:100%; height:100%; position:relative; transform-style:preserve-3d; transition:transform 1.5s ease-out; }
+.face {
+  position:absolute; width:150px; height:150px; background:white; color:black;
+  display:flex; align-items:center; justify-content:center;
+  font-size:64px; font-weight:bold; border-radius:12px;
+  box-shadow:inset 0 0 20px rgba(0,0,0,0.3);
+}
+.face:nth-child(1){ transform: rotateY(0deg) translateZ(75px); }
+.face:nth-child(2){ transform: rotateY(180deg) translateZ(75px); }
+.face:nth-child(3){ transform: rotateY(90deg) translateZ(75px); }
+.face:nth-child(4){ transform: rotateY(-90deg) translateZ(75px); }
+.face:nth-child(5){ transform: rotateX(90deg) translateZ(75px); }
+.face:nth-child(6){ transform: rotateX(-90deg) translateZ(75px); }
+
+/* 카드 게임 */
+.cards { display:flex; gap:10px; justify-content:center; margin:15px 0; }
+.card {
+  width:70px; height:100px; background:white; color:black; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:8px; font-size:22px;
+}
+#cardResult { text-align:center; font-weight:700; margin-top:10px; }
+
+@media(max-width:850px){ .wrap{ padding:10px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎮 미니 게임 센터</h1>
+    <div style="text-align:right">
+      <div style="font-size:13px;color:var(--muted)">보유 포인트</div>
+      <div id="balance" class="balance">10,000 P</div>
+    </div>
+  </header>
+
+  <div class="nav">
+    <button id="tabDice" class="active">🎲 주사위 게임</button>
+    <button id="tabCard">🃏 카드 게임</button>
+  </div>
+
+  <!-- 🎲 주사위 게임 -->
+  <div id="diceGame" class="panel">
+    <h2>🎲 주사위 맞히기</h2>
+    <label>베팅 금액</label>
+    <input type="number" id="betDice" value="1000" min="100" step="100" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:white;">
+    <label style="margin-top:10px">숫자 선택 (1~6)</label>
+    <div class="row" id="numberRow"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="rollBtn">굴리기 ▶</button>
+      <button class="btn secondary" id="addBtn">충전 +10,000P</button>
+      <button class="btn secondary" id="resetBtn">초기화</button>
+    </div>
+    <div class="dice-area"><div class="dice" id="dice">
+      <div class="face">1</div><div class="face">2</div><div class="face">3</div>
+      <div class="face">4</div><div class="face">5</div><div class="face">6</div>
+    </div></div>
+    <div id="diceResult" style="text-align:center;font-weight:700;margin:10px 0;">숫자를 선택하고 굴리세요.</div>
+    <div><div style="font-size:13px;color:var(--muted)">히스토리</div><div id="diceHistory" class="history"></div></div>
+  </div>
+
+  <!-- 🃏 카드 게임 -->
+  <div id="cardGame" class="panel" style="display:none;">
+    <h2>🃏 카드 맞히기</h2>
+    <label>베팅 금액</label>
+    <input type="number" id="betCard" value="1000" min="100" step="100" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:white;">
+    <label style="margin-top:10px">팀 선택</label>
+    <div class="row">
+      <div class="chip" id="playerChip">플레이어</div>
+      <div class="chip" id="bankerChip">뱅커</div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="dealBtn">카드 뽑기 ▶</button>
+    </div>
+    <div id="cardArea" style="margin-top:10px;">
+      <div style="text-align:center;color:var(--muted)">결과 대기 중...</div>
+    </div>
+    <div id="cardResult"></div>
+    <div style="margin-top:10px;"><div style="font-size:13px;color:var(--muted)">히스토리</div><div id="cardHistory" class="history"></div></div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  let balance=10000;
+  const balanceEl=document.getElementById('balance');
+
+  function renderBalance(){
+    balanceEl.textContent=balance.toLocaleString()+' P';
+  }
+
+  // 탭 전환
+  const diceGame=document.getElementById('diceGame');
+  const cardGame=document.getElementById('cardGame');
+  const tabDice=document.getElementById('tabDice');
+  const tabCard=document.getElementById('tabCard');
+
+  tabDice.onclick=()=>{tabDice.classList.add('active');tabCard.classList.remove('active');diceGame.style.display='block';cardGame.style.display='none';}
+  tabCard.onclick=()=>{tabCard.classList.add('active');tabDice.classList.remove('active');diceGame.style.display='none';cardGame.style.display='block';}
+
+  /* 🎲 주사위 게임 */
+  const dice=document.getElementById('dice');
+  const diceResult=document.getElementById('diceResult');
+  const diceHistory=document.getElementById('diceHistory');
+  const rollBtn=document.getElementById('rollBtn');
+  const addBtn=document.getElementById('addBtn');
+  const resetBtn=document.getElementById('resetBtn');
+  const betDice=document.getElementById('betDice');
+  const numberRow=document.getElementById('numberRow');
+  let selectedDice=null;
+
+  for(let i=1;i<=6;i++){
+    const b=document.createElement('div');
+    b.className='chip'; b.textContent=i;
+    b.onclick=()=>{selectedDice=i;document.querySelectorAll('#numberRow .chip').forEach(c=>c.classList.remove('selected'));b.classList.add('selected');};
+    numberRow.appendChild(b);
+  }
+
+  function addHistory(el,text,cls,amt){
+    const div=document.createElement('div');
+    div.className='item';
+    div.innerHTML=`<div>${text}</div><div class="${cls}">${cls==='win'?'+':'-'}${amt}</div>`;
+    el.prepend(div);
+  }
+
+  const diceRotations={1:{x:0,y:0},2:{x:0,y:180},3:{x:0,y:-90},4:{x:0,y:90},5:{x:-90,y:0},6:{x:90,y:0}};
+
+  function rollDice(num){
+    const spin=360*(Math.floor(Math.random()*4)+3);
+    const {x,y}=diceRotations[num];
+    dice.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`;
+  }
+
+  rollBtn.onclick=()=>{
+    const bet=parseInt(betDice.value)||0;
+    if(!selectedDice)return alert('숫자를 선택하세요!');
+    if(bet<=0)return alert('금액 오류');
+    if(bet>balance)return alert('포인트 부족');
+
+    balance-=bet;renderBalance();
+    diceResult.textContent='굴리는 중...';
+    const roll=Math.floor(Math.random()*6)+1;
+    rollDice(roll);
+    setTimeout(()=>{
+      if(roll===selectedDice){
+        const win=Math.floor(bet*2.5);
+        balance+=win;
+        diceResult.textContent=`정답! (${roll}) +${win}P`;
+        diceResult.style.color='var(--success)';
+        addHistory(diceHistory,`${selectedDice} ▶ ${roll}`,'win',win);
+      }else{
+        const lose=Math.floor(bet*0.5);
+        balance+=(bet-lose);
+        diceResult.textContent=`틀림 (${roll}) -${lose}P`;
+        diceResult.style.color='var(--danger)';
+        addHistory(diceHistory,`${selectedDice} ▶ ${roll}`,'lose',lose);
+      }
+      renderBalance();
+    },1500);
+  }
+
+  addBtn.onclick=()=>{balance+=10000;renderBalance();balanceEl.classList.add('flash');setTimeout(()=>balanceEl.classList.remove('flash'),400);}
+  resetBtn.onclick=()=>{if(confirm('초기화할까요?')){balance=10000;selectedDice=null;diceHistory.innerHTML='';renderBalance();diceResult.textContent='숫자를 선택하고 굴리세요.';}}
+
+  /* 🃏 카드 게임 */
+  const betCard=document.getElementById('betCard');
+  const playerChip=document.getElementById('playerChip');
+  const bankerChip=document.getElementById('bankerChip');
+  const dealBtn=document.getElementById('dealBtn');
+  const cardArea=document.getElementById('cardArea');
+  const cardResult=document.getElementById('cardResult');
+  const cardHistory=document.getElementById('cardHistory');
+  let selectedSide=null;
+
+  playerChip.onclick=()=>{selectedSide='player';playerChip.classList.add('selected');bankerChip.classList.remove('selected');}
+  bankerChip.onclick=()=>{selectedSide='banker';bankerChip.classList.add('selected');playerChip.classList.remove('selected');}
+
+  function drawCard(){
+    const val=Math.floor(Math.random()*13)+1;
+    return val>10?0:val;
+  }
+
+  function total(cards){return cards.reduce((a,b)=>a+b,0)%10;}
+
+  dealBtn.onclick=()=>{
+    const bet=parseInt(betCard.value)||0;
+    if(!selectedSide)return alert('팀을 선택하세요!');
+    if(bet<=0)return alert('금액 오류');
+    if(bet>balance)return alert('포인트 부족');
+    balance-=bet;renderBalance();
+
+    const player=[drawCard(),drawCard()];
+    const banker=[drawCard(),drawCard()];
+
+    cardArea.innerHTML=`<div class="cards">
+      ${player.map(v=>`<div class='card'>${v}</div>`).join('')}
+      <div style="color:var(--muted);align-self:center;">vs</div>
+      ${banker.map(v=>`<div class='card'>${v}</div>`).join('')}
+    </div>`;
+
+    let p=total(player), b=total(banker);
+    // 간단한 추가 카드 규칙 (교육용)
+    if(p<=5) player.push(drawCard());
+    if(b<=5) banker.push(drawCard());
+    p=total(player); b=total(banker);
+
+    setTimeout(()=>{
+      cardArea.innerHTML=`<div class="cards">
+        ${player.map(v=>`<div class='card'>${v}</div>`).join('')}
+        <div style="color:var(--muted);align-self:center;">vs</div>
+        ${banker.map(v=>`<div class='card'>${v}</div>`).join('')}
+      </div>`;
+      const winner = p===b ? 'tie' : (p>b?'player':'banker');
+      let msg='';
+      if(winner==='tie'){msg='무승부!';balance+=bet;addHistory(cardHistory,'무승부','win',0);}
+      else if(winner===selectedSide){
+        const win=Math.floor(bet*2);
+        balance+=win;msg=`${winner==='player'?'플레이어':'뱅커'} 승! +${win}P`;
+        addHistory(cardHistory,winner==='player'?'플레이어':'뱅커','win',win);
+      }else{
+        msg=`패배... -${bet}P`;
+        addHistory(cardHistory,selectedSide==='player'?'플레이어':'뱅커','lose',bet);
+      }
+      cardResult.textContent=msg;
+      renderBalance();
+    },1000);
+  }
+
+  renderBalance();
+});
+</script>
+</body>
+</html>
